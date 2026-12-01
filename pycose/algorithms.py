@@ -1043,6 +1043,42 @@ class EdDSA(CoseAlgorithm):
 
 
 @CoseAlgorithm.register_attribute()
+class Ed25519(CoseAlgorithm):
+    """
+    EdDSA using the Ed25519 parameter set (RFC 8032, Section 5.1), fully specified (RFC 9864, Section 2.2)
+
+    Attributes:
+        identifier     -19
+
+        fullname       ED25519
+    """
+
+    identifier = -19
+    fullname = "ED25519"
+
+    @classmethod
+    def sign(cls, key: 'OKP', data: bytes) -> bytes:
+        if key.crv.fullname != 'ED25519':
+            raise CoseException(f"Illegal curve for Ed25519 signing: {key.crv}")
+
+        sk = Ed25519PrivateKey.from_private_bytes(key.d)
+        return sk.sign(data)
+
+    @classmethod
+    def verify(cls, key: 'OKP', data: bytes, signature: bytes) -> bool:
+        if key.crv.fullname != 'ED25519':
+            raise CoseException(f"Illegal curve for Ed25519 verification: {key.crv}")
+
+        vk =Ed25519PublicKey.from_public_bytes(key.x)
+
+        try:
+            vk.verify(signature, data)
+            return True
+        except InvalidSignature:
+            return False
+
+
+@CoseAlgorithm.register_attribute()
 class Es256(_Ecdsa):
     """
     ECDSA w/ SHA-256
