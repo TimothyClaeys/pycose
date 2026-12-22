@@ -22,6 +22,7 @@ from ecdsa.keys import SigningKey, VerifyingKey, BadSignatureError
 
 from pycose.exceptions import CoseException
 from pycose.headers import Algorithm
+from pycose.keys.curves import P256, P384
 from pycose.utils import _CoseAttribute
 
 if TYPE_CHECKING:
@@ -175,21 +176,26 @@ class _Ecdsa(CoseAlgorithm, ABC):
         raise NotImplementedError()
 
     @classmethod
+    def get_curve_for_key(cls, key):
+        return cls.get_curve()
+
+    @classmethod
     @abstractmethod
     def get_hash_func(cls):
         raise NotImplementedError()
 
     @classmethod
     def sign(cls, key: 'EC2', data: bytes) -> bytes:
-        sk = SigningKey.from_secret_exponent(int(hexlify(key.d), 16), curve=cls.get_curve())
+        sk = SigningKey.from_secret_exponent(int(hexlify(key.d), 16), curve=cls.get_curve_for_key(key))
 
         return sk.sign_deterministic(data, hashfunc=cls.get_hash_func())
 
     @classmethod
     def verify(cls, key: 'EC2', data: bytes, signature: bytes) -> bool:
-        p = Point(curve=cls.get_curve().curve, x=int(hexlify(key.x), 16), y=int(hexlify(key.y), 16))
+        curve = cls.get_curve_for_key(key)
+        p = Point(curve=curve.curve, x=int(hexlify(key.x), 16), y=int(hexlify(key.y), 16))
 
-        vk = VerifyingKey.from_public_point(p, cls.get_curve(), cls.get_hash_func(), validate_point=True)
+        vk = VerifyingKey.from_public_point(p, curve, cls.get_hash_func(), validate_point=True)
 
         try:
             return vk.verify(signature=signature, data=data, hashfunc=cls.get_hash_func())
@@ -553,6 +559,14 @@ class Es512(_Ecdsa):
     def get_curve(cls) -> Curve:
         """ Returns a curve object used with this algorithm """
         return NIST521p
+
+    @classmethod
+    def get_curve_for_key(cls, key):
+        if key.crv == P256:
+            return NIST256p
+        if key.crv == P384:
+            return NIST384p
+        return cls.get_curve()
 
 
 @CoseAlgorithm.register_attribute()
