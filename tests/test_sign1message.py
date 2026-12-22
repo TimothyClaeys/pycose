@@ -51,6 +51,30 @@ def test_sign1_decoding(test_sign1):
     assert msg.verify_signature()
 
 
+def test_es512_p256_verification():
+    key = EC2Key(crv='P_256',
+                 x=bytes.fromhex('bac5b11cad8f99f9c72b05cf4b9e26d244dc189f745228255a219a86d6a09eff'),
+                 y=bytes.fromhex('20138bf82dc1b6d562be0fa54ab7804a3a64b6d72ccfed6b6fb6ed28bbfc117e'))
+    encoded = bytes.fromhex('D28444A1013823A10442313154546869732069732074686520636F6E74656E74'
+                            '2E5840EB18B84ED674284E5ED861C3943E101BED5DB9F560C0F0292B34362990'
+                            'D1C59B10DF7946CBC6CA3DCBD6C17A6DD1D711F50337BAA6B4FCFAE0EFC70E52'
+                            'C1DE0F')
+    msg = Sign1Message.decode(encoded)
+    msg.key = key
+    assert msg.verify_signature()
+
+    msg.signature = bytes(len(msg.signature))
+    assert not msg.verify_signature()
+
+    signing_key = EC2Key(crv='P_256',
+                         d=bytes.fromhex('57c92077664146e876760c9520d054aa93c3afb04e306705db6090308507b4d3'))
+    msg = Sign1Message(phdr={'ALG': 'ES512'}, payload=b'This is the content.', key=signing_key)
+    msg = Sign1Message.decode(msg.encode())
+    msg.key = key
+    assert len(msg.signature) == 64
+    assert msg.verify_signature()
+
+
 def test_detached_payload():
     ec2_key = EC2Key.generate_key(crv='P_256', optional_params={'ALG': 'ES256'})
 
